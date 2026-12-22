@@ -273,7 +273,8 @@ echo
 
 kubectl port-forward \
   -n demo \
-  svc/checkout 8080:8000
+  svc/checkout 8080:8000 \
+  --address 0.0.0.0
 
 # Run in another terminal:
 
@@ -298,7 +299,8 @@ kubectl logs \
 
 kubectl port-forward \
   -n observability \
-  svc/mimir 9009:9009
+  svc/mimir 9009:9009 \
+  --address 0.0.0.0
 
 # Run in another terminal:
 
