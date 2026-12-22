@@ -199,10 +199,31 @@ kubectl patch deployment inventory -n demo \
   --type=strategic \
   -p '{"spec":{"template":{"spec":{"containers":[{"name":"inventory","resources":{"requests":{"cpu":"50m","memory":"64Mi"},"limits":{"cpu":"200m","memory":"256Mi"}}}]}}}}'
 
+read -p "GitHub username: " GHCR_USER
+read -s -p "GitHub PAT: " GHCR_TOKEN
+echo
+kubectl create secret docker-registry ghcr-pull-secret \
+  --docker-server=ghcr.io \
+  --docker-username="$GHCR_USER" \
+  --docker-password="$GHCR_TOKEN" \
+  --docker-email="unused@example.com" \
+  -n demo
+unset GHCR_TOKEN
+
+kubectl patch serviceaccount default -n demo \
+  -p '{"imagePullSecrets":[{"name":"ghcr-pull-secret"}]}'
+
+kubectl patch deployment checkout -n demo --type=merge \
+  -p '{"spec":{"template":{"spec":{"imagePullSecrets":[{"name":"ghcr-pull-secret"}]}}}}'
+
+kubectl patch deployment inventory -n demo --type=merge \
+  -p '{"spec":{"template":{"spec":{"imagePullSecrets":[{"name":"ghcr-pull-secret"}]}}}}'
+
+kubectl rollout restart deployment/checkout -n demo
+kubectl rollout restart deployment/inventory -n demo
+
 kubectl get pods -n demo
-
 kubectl get deployments -n demo
-
 kubectl describe pod \
   -n demo \
   -l app=checkout
