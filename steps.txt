@@ -36,6 +36,32 @@ helm repo add prometheus-community \
 helm repo update
 bash scripts/02-install-backends.sh
 
+helm upgrade loki grafana/loki \
+  -n observability \
+  --reuse-values \
+  --set chunksCache.enabled=false \
+  --set resultsCache.enabled=false
+kubectl set resources deployment otel-gateway \
+  -n observability \
+  --requests=cpu=50m,memory=96Mi \
+  --limits=cpu=200m,memory=200Mi
+kubectl set resources daemonset otel-agent \
+  -n observability \
+  --requests=cpu=50m,memory=64Mi \
+  --limits=cpu=200m,memory=160Mi
+kubectl set resources deployment mimir \
+  -n observability \
+  --requests=cpu=100m,memory=256Mi \
+  --limits=cpu=500m,memory=512Mi
+kubectl set resources deployment prometheus-server \
+  -n observability \
+  --requests=cpu=100m,memory=192Mi \
+  --limits=cpu=400m,memory=384Mi
+kubectl set resources deployment grafana \
+  -n observability \
+  --requests=cpu=50m,memory=96Mi \
+  --limits=cpu=200m,memory=256Mi
+
 bash scripts/03-deploy-telemetry.sh
 
 kubectl get pods -n observability
