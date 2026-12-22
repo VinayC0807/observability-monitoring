@@ -48,7 +48,7 @@ spec:
     spec:
       containers:
         - name: inventory
-          image: ghcr.io/VinayC0807/checkout-otel:0.1.0
+          image: ghcr.io/vinayc0807/checkout-otel:0.1.0
           command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
           env:
             - name: SERVICE_NAME
@@ -89,7 +89,7 @@ spec:
     spec:
       containers:
         - name: checkout
-          image: ghcr.io/VinayC0807/checkout-otel:0.1.0
+          image: ghcr.io/vinayc0807/checkout-otel:0.1.0
           env:
             - name: SERVICE_NAME
               value: checkout
