@@ -96,24 +96,14 @@ kubectl rollout status statefulset/loki \
 
 
 # ==========================================
-# STEP 8: CONFIGURE DEPLOYMENT STRATEGIES
+# STEP 14: DEPLOY TELEMETRY PIPELINE
 # ==========================================
 
-kubectl patch deployment grafana -n observability \
-  --type=merge \
-  -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
+bash scripts/03-deploy-telemetry.sh
 
-kubectl patch deployment mimir -n observability \
-  --type=merge \
-  -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
-
-kubectl patch deployment prometheus-server -n observability \
-  --type=merge \
-  -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
-
-kubectl patch deployment otel-gateway -n observability \
-  --type=merge \
-  -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
+kubectl get pods -n observability
+kubectl get daemonsets -n observability
+kubectl get deployments -n observability
 
 
 # ==========================================
@@ -165,7 +155,6 @@ kubectl set resources deployment grafana \
   --requests=cpu=50m,memory=96Mi \
   --limits=cpu=200m,memory=256Mi
 
-
 # ==========================================
 # STEP 14: DEPLOY TELEMETRY PIPELINE
 # ==========================================
@@ -178,25 +167,14 @@ kubectl get deployments -n observability
 
 
 # ==========================================
-# STEP 15: VERIFY OBSERVABILITY COMPONENTS
-# ==========================================
-
-kubectl get pods -n observability
-
-kubectl get deployments -n observability
-
-kubectl get daemonsets -n observability
-
-kubectl describe node controlplane | tail -15
-
-
-# ==========================================
 # STEP 16: DEPLOY APPLICATIONS
 # ==========================================
 
 # Ensure inventory.yaml has matching selector and template labels:
 # selector.matchLabels.app = inventory
 # template.metadata.labels.app = inventory
+
+bash scripts/04-deploy-app.sh
 
 kubectl patch deployment checkout -n demo \
   --type=strategic \
@@ -205,9 +183,6 @@ kubectl patch deployment checkout -n demo \
 kubectl patch deployment inventory -n demo \
   --type=strategic \
   -p '{"spec":{"template":{"spec":{"containers":[{"name":"inventory","resources":{"requests":{"cpu":"50m","memory":"64Mi"},"limits":{"cpu":"200m","memory":"256Mi"}}}]}}}}'
-
-
-bash scripts/04-deploy-app.sh
 
 kubectl get pods -n demo
 
