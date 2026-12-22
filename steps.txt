@@ -1,66 +1,174 @@
-kubectl create namespace observability
-kubectl create namespace demo
+# ==========================================
+# STEP 1: CREATE NAMESPACES
+# ==========================================
+
+kubectl create namespace observability --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace demo --dry-run=client -o yaml | kubectl apply -f -
+
+
+# ==========================================
+# STEP 2: BUILD AND PUSH APPLICATION IMAGE
+# ==========================================
 
 docker build \
   -t ghcr.io/vinayc0807/checkout-otel:0.1.0 \
   ./app
+
 docker login ghcr.io
+
 docker push \
   ghcr.io/vinayc0807/checkout-otel:0.1.0
-  
+
+
+# ==========================================
+# STEP 3: INSTALL CERT-MANAGER
+# ==========================================
+
 helm repo add jetstack https://charts.jetstack.io
 helm repo update
+
 helm upgrade --install cert-manager \
   jetstack/cert-manager \
   --namespace cert-manager \
   --create-namespace \
   --set crds.enabled=true \
   --wait
+
 kubectl get pods -n cert-manager
+
+
+# ==========================================
+# STEP 4: INSTALL OPENTELEMETRY OPERATOR
+# ==========================================
 
 helm repo add open-telemetry \
   https://open-telemetry.github.io/opentelemetry-helm-charts
+
 helm repo update
+
 helm upgrade --install opentelemetry-operator \
   open-telemetry/opentelemetry-operator \
   --namespace opentelemetry-operator-system \
   --create-namespace \
   --set manager.collectorImage.repository=otel/opentelemetry-collector-k8s \
   --wait
+
 kubectl get pods -n opentelemetry-operator-system
 kubectl get crd | grep opentelemetry
 
+
+# ==========================================
+# STEP 5: ADD HELM REPOSITORIES
+# ==========================================
+
 helm repo add grafana https://grafana.github.io/helm-charts
+
 helm repo add prometheus-community \
   https://prometheus-community.github.io/helm-charts
+
 helm repo update
+
+
+# ==========================================
+# STEP 6: INSTALL OBSERVABILITY BACKENDS
+# ==========================================
+
 bash scripts/02-install-backends.sh
+
+
+# ==========================================
+# STEP 7: CONFIGURE LOKI
+# ==========================================
 
 helm upgrade loki grafana/loki \
   -n observability \
   --reuse-values \
   --set chunksCache.enabled=false \
-  --set resultsCache.enabled=false
+  --set resultsCache.enabled=false \
+  --set singleBinary.extraVolumes[0].name=loki-storage \
+  --set singleBinary.extraVolumes[0].emptyDir={} \
+  --set singleBinary.extraVolumeMounts[0].name=loki-storage \
+  --set singleBinary.extraVolumeMounts[0].mountPath=/var/loki
+
+kubectl rollout status statefulset/loki \
+  -n observability \
+  --timeout=180s
+
+
+# ==========================================
+# STEP 8: CONFIGURE DEPLOYMENT STRATEGIES
+# ==========================================
+
+kubectl patch deployment grafana -n observability \
+  --type=merge \
+  -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
+
+kubectl patch deployment mimir -n observability \
+  --type=merge \
+  -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
+
+kubectl patch deployment prometheus-server -n observability \
+  --type=merge \
+  -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
+
+kubectl patch deployment otel-gateway -n observability \
+  --type=merge \
+  -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
+
+
+# ==========================================
+# STEP 9: CONFIGURE OTel GATEWAY RESOURCES
+# ==========================================
+
 kubectl set resources deployment otel-gateway \
   -n observability \
   --requests=cpu=50m,memory=96Mi \
   --limits=cpu=200m,memory=200Mi
+
+
+# ==========================================
+# STEP 10: CONFIGURE OTel AGENT RESOURCES
+# ==========================================
+
 kubectl set resources daemonset otel-agent \
   -n observability \
   --requests=cpu=50m,memory=64Mi \
   --limits=cpu=200m,memory=160Mi
+
+
+# ==========================================
+# STEP 11: CONFIGURE MIMIR RESOURCES
+# ==========================================
+
 kubectl set resources deployment mimir \
   -n observability \
-  --requests=cpu=100m,memory=256Mi \
+  --requests=cpu=50m,memory=256Mi \
   --limits=cpu=500m,memory=512Mi
+
+
+# ==========================================
+# STEP 12: CONFIGURE PROMETHEUS RESOURCES
+# ==========================================
+
 kubectl set resources deployment prometheus-server \
   -n observability \
   --requests=cpu=100m,memory=192Mi \
   --limits=cpu=400m,memory=384Mi
+
+
+# ==========================================
+# STEP 13: CONFIGURE GRAFANA RESOURCES
+# ==========================================
+
 kubectl set resources deployment grafana \
   -n observability \
   --requests=cpu=50m,memory=96Mi \
   --limits=cpu=200m,memory=256Mi
+
+
+# ==========================================
+# STEP 14: DEPLOY TELEMETRY PIPELINE
+# ==========================================
 
 bash scripts/03-deploy-telemetry.sh
 
@@ -68,42 +176,117 @@ kubectl get pods -n observability
 kubectl get daemonsets -n observability
 kubectl get deployments -n observability
 
-kubectl patch deployment grafana -n observability \
-  --type=merge \
-  -p '{"spec":{"strategy":{"type":"Recreate"}}}'
 
-kubectl patch deployment mimir -n observability \
-  --type=merge \
-  -p '{"spec":{"strategy":{"type":"Recreate"}}}'
-kubectl patch deployment mimir -n observability \
+# ==========================================
+# STEP 15: VERIFY OBSERVABILITY COMPONENTS
+# ==========================================
+
+kubectl get pods -n observability
+
+kubectl get deployments -n observability
+
+kubectl get daemonsets -n observability
+
+kubectl describe node controlplane | tail -15
+
+
+# ==========================================
+# STEP 16: DEPLOY APPLICATIONS
+# ==========================================
+
+# Ensure inventory.yaml has matching selector and template labels:
+# selector.matchLabels.app = inventory
+# template.metadata.labels.app = inventory
+
+kubectl patch deployment checkout -n demo \
   --type=strategic \
-  -p '{"spec":{"template":{"spec":{"containers":[{"name":"mimir","resources":{"requests":{"cpu":"50m","memory":"512Mi"}}}]}}}}'
+  -p '{"spec":{"template":{"spec":{"containers":[{"name":"checkout","resources":{"requests":{"cpu":"50m","memory":"64Mi"},"limits":{"cpu":"200m","memory":"256Mi"}}}]}}}}'
+
+kubectl patch deployment inventory -n demo \
+  --type=strategic \
+  -p '{"spec":{"template":{"spec":{"containers":[{"name":"inventory","resources":{"requests":{"cpu":"50m","memory":"64Mi"},"limits":{"cpu":"200m","memory":"256Mi"}}}]}}}}'
+
 
 bash scripts/04-deploy-app.sh
+
 kubectl get pods -n demo
+
+kubectl get deployments -n demo
+
 kubectl describe pod \
   -n demo \
   -l app=checkout
 
-kubectl port-forward -n observability --address 0.0.0.0 svc/grafana 3000:80
-kubectl get secret <secret-name> -n observability \
-  -o jsonpath='{.data.password}' | base64 --decode
+
+# ==========================================
+# STEP 17: ACCESS GRAFANA
+# ==========================================
+
+kubectl port-forward \
+  -n observability \
+  --address 0.0.0.0 \
+  svc/grafana 3000:80
+
+# Run in another terminal:
+
+kubectl get secrets -n observability
+
+kubectl get secret grafana \
+  -n observability \
+  -o jsonpath='{.data.admin-password}' | base64 --decode
+
+echo
+
+
+# ==========================================
+# STEP 18: ACCESS CHECKOUT APPLICATION
+# ==========================================
 
 kubectl port-forward \
   -n demo \
   svc/checkout 8080:8000
+
+# Run in another terminal:
+
 curl localhost:8080/checkout
+
 curl localhost:8080/healthz
+
 curl localhost:8080/simulate/error
+
 curl 'localhost:8080/simulate/slow?seconds=2'
+
 curl localhost:8080/metrics
+
 kubectl logs \
   -n demo \
   deployment/checkout
 
+
+# ==========================================
+# STEP 19: ACCESS MIMIR
+# ==========================================
+
 kubectl port-forward \
   -n observability \
   svc/mimir 9009:9009
+
+# Run in another terminal:
+
 curl -G 'localhost:9009/prometheus/api/v1/query' \
   --data-urlencode 'query=up'
 
+
+# ==========================================
+# STEP 20: FINAL HEALTH CHECK
+# ==========================================
+
+kubectl get pods -n observability
+
+kubectl get pods -n demo
+
+kubectl get deployments -n observability
+
+kubectl get deployments -n demo
+
+kubectl describe node controlplane | tail -15
