@@ -85,10 +85,10 @@ helm upgrade loki grafana/loki \
   --reuse-values \
   --set chunksCache.enabled=false \
   --set resultsCache.enabled=false \
-  --set singleBinary.extraVolumes[0].name=loki-storage \
-  --set singleBinary.extraVolumes[0].emptyDir={} \
-  --set singleBinary.extraVolumeMounts[0].name=loki-storage \
-  --set singleBinary.extraVolumeMounts[0].mountPath=/var/loki
+  #--set singleBinary.extraVolumes[0].name=loki-storage \
+  #--set singleBinary.extraVolumes[0].emptyDir={} \
+  #--set singleBinary.extraVolumeMounts[0].name=loki-storage \
+  #--set singleBinary.extraVolumeMounts[0].mountPath=/var/loki
 
 kubectl rollout status statefulset/loki \
   -n observability \
