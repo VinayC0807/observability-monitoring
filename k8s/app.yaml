@@ -1,3 +1,4 @@
+
 apiVersion: v1
 kind: Service
 metadata:
@@ -42,7 +43,6 @@ spec:
     metadata:
       labels:
         app: inventory
-    metadata:
       annotations:
         instrumentation.opentelemetry.io/inject-python: "observability/python-auto-instrumentation"
     spec:
@@ -63,12 +63,20 @@ spec:
             - name: http
               containerPort: 8000
           resources:
-            requests: {cpu: 100m, memory: 128Mi}
-            limits: {cpu: 500m, memory: 384Mi}
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
           readinessProbe:
-            httpGet: {path: /readyz, port: 8000}
+            httpGet:
+              path: /readyz
+              port: 8000
           livenessProbe:
-            httpGet: {path: /healthz, port: 8000}
+            httpGet:
+              path: /healthz
+              port: 8000
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -111,11 +119,19 @@ spec:
             - name: http
               containerPort: 8000
           resources:
-            requests: {cpu: 100m, memory: 160Mi}
-            limits: {cpu: 500m, memory: 512Mi}
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
           readinessProbe:
-            httpGet: {path: /readyz, port: 8000}
+            httpGet:
+              path: /readyz
+              port: 8000
             initialDelaySeconds: 5
           livenessProbe:
-            httpGet: {path: /healthz, port: 8000}
+            httpGet:
+              path: /healthz
+              port: 8000
             initialDelaySeconds: 10
