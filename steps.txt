@@ -77,7 +77,7 @@ kubectl patch deployment mimir -n observability \
   -p '{"spec":{"strategy":{"type":"Recreate"}}}'
 kubectl patch deployment mimir -n observability \
   --type=strategic \
-  -p '{"spec":{"template":{"spec":{"containers":[{"name":"mimir","resources":{"requests":{"cpu":"100m","memory":"512Mi"}}}]}}}}'
+  -p '{"spec":{"template":{"spec":{"containers":[{"name":"mimir","resources":{"requests":{"cpu":"50m","memory":"512Mi"}}}]}}}}'
 
 bash scripts/04-deploy-app.sh
 kubectl get pods -n demo
