@@ -10,5 +10,6 @@ helm upgrade --install grafana grafana/grafana -n observability \
   --set resources.requests.cpu=100m \
   --set resources.requests.memory=128Mi \
   --set resources.limits.cpu=500m \
-  --set resources.limits.memory=512Mi
+  --set resources.limits.memory=512Mi \
+  --force-conflicts
 kubectl get pods,svc -n observability
