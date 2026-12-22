@@ -75,6 +75,9 @@ kubectl patch deployment grafana -n observability \
 kubectl patch deployment mimir -n observability \
   --type=merge \
   -p '{"spec":{"strategy":{"type":"Recreate"}}}'
+kubectl patch deployment mimir -n observability \
+  --type=strategic \
+  -p '{"spec":{"template":{"spec":{"containers":[{"name":"mimir","resources":{"requests":{"cpu":"100m","memory":"512Mi"}}}]}}}}'
 
 bash scripts/04-deploy-app.sh
 kubectl get pods -n demo
