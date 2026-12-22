@@ -1,0 +1,8 @@
+kubectl create namespace observability
+kubectl create namespace demo
+docker build \
+  -t ghcr.io/VinayC0807/checkout-otel:0.1.0 \
+  ./app
+docker login ghcr.io
+docker push \
+  ghcr.io/VinayC0807/checkout-otel:0.1.0
