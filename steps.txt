@@ -219,6 +219,24 @@ kubectl patch deployment checkout -n demo --type=merge \
 kubectl patch deployment inventory -n demo --type=merge \
   -p '{"spec":{"template":{"spec":{"imagePullSecrets":[{"name":"ghcr-pull-secret"}]}}}}'
 
+kubectl patch deployment prometheus-server -n observability \
+  --type=strategic \
+  -p '{"spec":{"template":{"spec":{"containers":[{"name":"prometheus-server","resources":{"requests":{"cpu":"50m"}}},{"name":"prometheus-server-configmap-reload","resources":{"requests":{"cpu":"25m"}}}]}}}}'
+
+kubectl rollout status deployment/prometheus-server -n observability
+
+kubectl scale deployment checkout -n demo --replicas=0
+kubectl scale deployment inventory -n demo --replicas=0
+
+kubectl patch deployment checkout -n demo --type=merge \
+  -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
+
+kubectl patch deployment inventory -n demo --type=merge \
+  -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}'
+
+kubectl scale deployment checkout -n demo --replicas=2
+kubectl scale deployment inventory -n demo --replicas=1
+
 kubectl rollout restart deployment/checkout -n demo
 kubectl rollout restart deployment/inventory -n demo
 
