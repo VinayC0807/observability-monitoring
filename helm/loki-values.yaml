@@ -1,13 +1,18 @@
+
 deploymentMode: SingleBinary
+
 loki:
   auth_enabled: false
+
   commonConfig:
     replication_factor: 1
+
   storage:
     type: filesystem
     filesystem:
       chunks_directory: /var/loki/chunks
       rules_directory: /var/loki/rules
+
   schemaConfig:
     configs:
       - from: "2024-04-01"
@@ -17,18 +22,43 @@ loki:
         index:
           prefix: index_
           period: 24h
+
 singleBinary:
   replicas: 1
+
   persistence:
     enabled: false
+
+  extraVolumes:
+    - name: loki-storage
+      emptyDir: {}
+
+  extraVolumeMounts:
+    - name: loki-storage
+      mountPath: /var/loki
+
   resources:
-    requests: {cpu: 100m, memory: 256Mi}
-    limits: {cpu: 500m, memory: 768Mi}
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 768Mi
+
 read:
   replicas: 0
+
 write:
   replicas: 0
+
 backend:
   replicas: 0
+
 gateway:
+  enabled: false
+
+chunksCache:
+  enabled: false
+
+resultsCache:
   enabled: false
