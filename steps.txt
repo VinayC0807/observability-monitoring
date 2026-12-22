@@ -1,8 +1,72 @@
 kubectl create namespace observability
 kubectl create namespace demo
+
 docker build \
   -t ghcr.io/VinayC0807/checkout-otel:0.1.0 \
   ./app
 docker login ghcr.io
 docker push \
   ghcr.io/VinayC0807/checkout-otel:0.1.0
+  
+helm repo add jetstack https://charts.jetstack.io
+helm repo update
+helm upgrade --install cert-manager \
+  jetstack/cert-manager \
+  --namespace cert-manager \
+  --create-namespace \
+  --set crds.enabled=true \
+  --wait
+kubectl get pods -n cert-manager
+
+helm repo add open-telemetry \
+  https://open-telemetry.github.io/opentelemetry-helm-charts
+helm repo update
+helm upgrade --install opentelemetry-operator \
+  open-telemetry/opentelemetry-operator \
+  --namespace opentelemetry-operator-system \
+  --create-namespace \
+  --set manager.collectorImage.repository=otel/opentelemetry-collector-k8s \
+  --wait
+kubectl get pods -n opentelemetry-operator-system
+kubectl get crd | grep opentelemetry
+
+helm repo add grafana https://grafana.github.io/helm-charts
+helm repo add prometheus-community \
+  https://prometheus-community.github.io/helm-charts
+helm repo update
+bash scripts/02-install-backends.sh
+
+bash scripts/03-deploy-telemetry.sh
+
+kubectl get pods -n observability
+kubectl get daemonsets -n observability
+kubectl get deployments -n observability
+
+bash scripts/04-deploy-app.sh
+kubectl get pods -n demo
+kubectl describe pod \
+  -n demo \
+  -l app=checkout
+
+kubectl port-forward -n observability --address 0.0.0.0 svc/grafana 3000:80
+kubectl get secret <secret-name> -n observability \
+  -o jsonpath='{.data.password}' | base64 --decode
+
+kubectl port-forward \
+  -n demo \
+  svc/checkout 8080:8000
+curl localhost:8080/checkout
+curl localhost:8080/healthz
+curl localhost:8080/simulate/error
+curl 'localhost:8080/simulate/slow?seconds=2'
+curl localhost:8080/metrics
+kubectl logs \
+  -n demo \
+  deployment/checkout
+
+kubectl port-forward \
+  -n observability \
+  svc/mimir 9009:9009
+curl -G 'localhost:9009/prometheus/api/v1/query' \
+  --data-urlencode 'query=up'
+
