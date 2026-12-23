@@ -307,8 +307,10 @@ kubectl port-forward \
 curl -G 'localhost:9009/prometheus/api/v1/query' \
   --data-urlencode 'query=up'
 
-kubectl port-forward -n observability svc/loki 3100:3100
-kubectl port-forward -n observability svc/prometheus-server 9090:80
+kubectl port-forward -n observability svc/loki 3100:3100 --address 0.0.0.0
+
+kubectl port-forward -n observability svc/prometheus-server 9090:80 --address 0.0.0.0
+
 
 
 # ==========================================
